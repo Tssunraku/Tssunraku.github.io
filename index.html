@@ -1,66 +1,211 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090817">
 <title>SUNRAKU AI</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
- margin:0;min-height:100vh;background:#090817;color:white;
- font-family:Arial,sans-serif;padding:18px;
+ margin:0;
+ min-height:100vh;
+ background:linear-gradient(135deg,#090817,#17102e);
+ color:white;
+ font-family:Arial,sans-serif;
+ padding:12px;
 }
-.app{max-width:750px;margin:auto}
-header{text-align:center;padding:20px}
-.logo{font-size:65px;font-weight:900;color:#a78bfa}
-h1{margin:5px}
-.sub{color:#aaa;font-size:13px}
+
+.app{
+ max-width:750px;
+ margin:auto;
+}
+
+header{
+ text-align:center;
+ padding:15px;
+}
+
+.logo{
+ font-size:75px;
+ font-weight:900;
+ color:#a78bfa;
+ text-shadow:0 0 30px #8055e9;
+}
+
+h1{
+ margin:3px;
+ letter-spacing:2px;
+}
+
+.sub{
+ color:#aaa;
+ font-size:13px;
+}
+
+.status{
+ color:#a78bfa;
+ font-size:12px;
+ margin-top:8px;
+}
+
 .chat{
- height:60vh;overflow-y:auto;padding:15px;
- background:#151528;border:1px solid #39305a;
+ height:58vh;
+ min-height:300px;
+ overflow-y:auto;
+ padding:15px;
+ background:#151528;
+ border:1px solid #39305a;
  border-radius:18px;
 }
-.msg{padding:13px;margin:10px 0;border-radius:13px;line-height:1.5;white-space:pre-wrap}
-.user{background:#5135a5;margin-left:35px}
-.ai{background:#25243b;margin-right:35px}
-.controls{display:flex;gap:8px;margin-top:12px}
+
+.msg{
+ padding:13px;
+ margin:10px 0;
+ border-radius:13px;
+ line-height:1.6;
+ white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+
+.user{
+ background:#5135a5;
+ margin-left:35px;
+}
+
+.ai{
+ background:#25243b;
+ margin-right:35px;
+ border:1px solid #39305a;
+}
+
+.controls{
+ display:flex;
+ gap:8px;
+ margin-top:12px;
+}
+
 input{
- flex:1;min-width:0;padding:15px;border-radius:12px;
- border:1px solid #51476e;background:#151528;color:white;
+ flex:1;
+ min-width:0;
+ padding:15px;
+ border-radius:12px;
+ border:1px solid #51476e;
+ background:#151528;
+ color:white;
  font-size:16px;
 }
+
 button{
- border:0;border-radius:12px;padding:13px 18px;
- background:#8055e9;color:white;font-weight:bold;
+ border:0;
+ border-radius:12px;
+ padding:13px 16px;
+ background:#8055e9;
+ color:white;
+ font-weight:bold;
+ cursor:pointer;
 }
-.clear{margin-top:12px;background:#29263c}
+
+button:active{
+ transform:scale(.96);
+}
+
+.tools{
+ display:flex;
+ gap:8px;
+ margin-top:10px;
+ flex-wrap:wrap;
+}
+
+.tools button{
+ flex:1;
+ min-width:90px;
+}
+
+.clear{
+ background:#29263c;
+}
+
+.mic{
+ background:#b13e70;
+}
+
+.voice{
+ background:#245d85;
+}
+
+.full{
+ background:#493477;
+}
+
+button:disabled{
+ opacity:.5;
+}
+
+@media(max-width:450px){
+ .chat{height:56vh}
+ .controls button{padding:12px}
+}
 </style>
 </head>
+
 <body>
+
 <div class="app">
+
 <header>
 <div class="logo">S</div>
 <h1>SUNRAKU AI</h1>
 <div class="sub">Your Personal AI Assistant</div>
+<div class="status" id="status">● AI Assistant Ready</div>
 </header>
 
 <div class="chat" id="chat">
-<div class="msg ai">नमस्ते! मैं SUNRAKU AI हूँ। मुझसे कुछ भी पूछो। 🔥</div>
+<div class="msg ai">
+नमस्ते! मैं SUNRAKU AI हूँ। 🔥
+मुझसे कुछ भी पूछो या माइक्रोफोन दबाकर बोलो।
+</div>
 </div>
 
 <div class="controls">
-<input id="message" placeholder="अपना सवाल लिखो..." />
-<button onclick="sendMessage()">Send</button>
+<input id="message" placeholder="अपना सवाल लिखो...">
+<button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
+
+<div class="tools">
+<button class="mic" id="micBtn" onclick="startListening()">🎤 बोलो</button>
+<button class="voice" id="voiceBtn" onclick="toggleVoice()">🔊 Voice ON</button>
+<button class="full" onclick="toggleFull()">⛶ Full Screen</button>
 <button class="clear" onclick="clearChat()">New Chat</button>
 </div>
 
+</div>
+
 <script>
+
 const API_URL="https://sunraku-ai.onrender.com/api/chat";
-let messages=JSON.parse(localStorage.getItem("sunraku_messages")||"[]");
 
 const chat=document.getElementById("chat");
 const input=document.getElementById("message");
+const statusText=document.getElementById("status");
+
+let messages=JSON.parse(
+ localStorage.getItem("sunraku_messages")||"[]"
+);
+
+let voiceEnabled=true;
+let recognition=null;
+let isListening=false;
+
+function saveChat(){
+ localStorage.setItem(
+  "sunraku_messages",
+  JSON.stringify(messages)
+ );
+}
 
 function addMessage(text,type){
  const div=document.createElement("div");
@@ -70,57 +215,237 @@ function addMessage(text,type){
  chat.scrollTop=chat.scrollHeight;
 }
 
-messages.forEach(m=>addMessage(m.content,m.role==="user"?"user":"ai"));
+// Old messages
+messages.forEach(m=>{
+ addMessage(
+  m.content,
+  m.role==="user"?"user":"ai"
+ );
+});
 
+// Send message
 async function sendMessage(){
+
  const text=input.value.trim();
  if(!text)return;
 
  input.value="";
  addMessage(text,"user");
- messages.push({role:"user",content:text});
+
+ messages.push({
+  role:"user",
+  content:text
+ });
+
+ saveChat();
 
  const loading=document.createElement("div");
  loading.className="msg ai";
  loading.textContent="SUNRAKU सोच रहा है...";
  chat.appendChild(loading);
 
+ statusText.textContent="● AI Thinking...";
+
+ document.getElementById("sendBtn").disabled=true;
+
  try{
- const response=await fetch(API_URL,{
- method:"POST",
- headers:{"Content-Type":"application/json"},
- body:JSON.stringify({
- message:text,
- messages:messages.slice(-20)
- })
- });
 
- const data=await response.json();
- loading.remove();
+  const response=await fetch(API_URL,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json"
+   },
+   body:JSON.stringify({
+    message:text,
+    messages:messages.slice(-20)
+   })
+  });
 
- if(!response.ok)throw new Error(data.error||"Server error");
+  const data=await response.json();
 
- const reply=data.reply||"जवाब नहीं मिला।";
- addMessage(reply,"ai");
- messages.push({role:"assistant",content:reply});
- localStorage.setItem("sunraku_messages",JSON.stringify(messages));
+  loading.remove();
+
+  if(!response.ok){
+   throw new Error(data.error||"Server error");
+  }
+
+  const reply=data.reply||"जवाब नहीं मिला।";
+
+  addMessage(reply,"ai");
+
+  messages.push({
+   role:"assistant",
+   content:reply
+  });
+
+  saveChat();
+
+  statusText.textContent="● SUNRAKU AI Online";
+
+  if(voiceEnabled){
+   speak(reply);
+  }
 
  }catch(error){
- loading.remove();
- addMessage("AI Server से कनेक्शन नहीं हो पाया। थोड़ी देर बाद कोशिश करो।","ai");
+
+  loading.remove();
+
+  addMessage(
+   "AI Server से कनेक्शन नहीं हो पाया। थोड़ी देर बाद कोशिश करो।",
+   "ai"
+  );
+
+  statusText.textContent="● Connection Error";
+
+ }finally{
+
+  document.getElementById("sendBtn").disabled=false;
+
  }
+
 }
 
+// Male-style available device voice
+function speak(text){
+
+ if(!("speechSynthesis" in window))return;
+
+ window.speechSynthesis.cancel();
+
+ const speech=new SpeechSynthesisUtterance(text);
+
+ speech.lang="hi-IN";
+ speech.rate=1;
+ speech.pitch=0.85;
+ speech.volume=1;
+
+ const voices=window.speechSynthesis.getVoices();
+
+ const hindiVoice=voices.find(v=>
+  v.lang.toLowerCase().includes("hi")
+ );
+
+ if(hindiVoice){
+  speech.voice=hindiVoice;
+ }
+
+ window.speechSynthesis.speak(speech);
+}
+
+// Voice ON/OFF
+function toggleVoice(){
+
+ voiceEnabled=!voiceEnabled;
+
+ const btn=document.getElementById("voiceBtn");
+
+ if(voiceEnabled){
+  btn.textContent="🔊 Voice ON";
+ }else{
+  btn.textContent="🔇 Voice OFF";
+  window.speechSynthesis?.cancel();
+ }
+
+}
+
+// Microphone input
+const SpeechRecognition=
+ window.SpeechRecognition||
+ window.webkitSpeechRecognition;
+
+if(SpeechRecognition){
+
+ recognition=new SpeechRecognition();
+
+ recognition.lang="hi-IN";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+
+ recognition.onstart=()=>{
+  isListening=true;
+  statusText.textContent="● सुन रहा हूँ...";
+  document.getElementById("micBtn").textContent="🔴 सुन रहा हूँ";
+ };
+
+ recognition.onresult=(event)=>{
+  const text=event.results[0][0].transcript;
+  input.value=text;
+  sendMessage();
+ };
+
+ recognition.onerror=()=>{
+  statusText.textContent="● Microphone Error";
+ };
+
+ recognition.onend=()=>{
+  isListening=false;
+  document.getElementById("micBtn").textContent="🎤 बोलो";
+ };
+
+}else{
+ document.getElementById("micBtn").textContent="Mic Unsupported";
+}
+
+function startListening(){
+
+ if(!recognition){
+  alert("इस ब्राउज़र में Voice Input उपलब्ध नहीं है। Chrome में खोलकर देखें।");
+  return;
+ }
+
+ if(isListening){
+  recognition.stop();
+ }else{
+  recognition.start();
+ }
+
+}
+
+// Full screen
+async function toggleFull(){
+
+ try{
+
+  if(!document.fullscreenElement){
+   await document.documentElement.requestFullscreen();
+  }else{
+   await document.exitFullscreen();
+  }
+
+ }catch(error){
+  alert("इस ब्राउज़र में Full Screen उपलब्ध नहीं है।");
+ }
+
+}
+
+// New chat
 function clearChat(){
+
  messages=[];
+
  localStorage.removeItem("sunraku_messages");
+
+ window.speechSynthesis?.cancel();
+
  chat.innerHTML="";
- addMessage("नमस्ते! मैं SUNRAKU AI हूँ। 🔥","ai");
+
+ addMessage(
+  "नमस्ते! मैं SUNRAKU AI हूँ। 🔥",
+  "ai"
+ );
+
+ statusText.textContent="● New Chat Started";
+
 }
 
+// Enter to send
 input.addEventListener("keydown",e=>{
- if(e.key==="Enter")sendMessage();
+ if(e.key==="Enter"){
+  sendMessage();
+ }
 });
+
 </script>
+
 </body>
 </html>
